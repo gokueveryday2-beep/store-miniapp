@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>GuMarket — Цифровые товары (USDT)</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #07080b;
+      --surface: #131720;
+      --surface-2: #1a202c;
+      --border: rgba(255, 255, 255, 0.09);
+      --text: #f5f7fa;
+      --muted: #8b93a5;
+      --accent: #6ee7b7;
+      --danger: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px 14px 88px;
+    }
+    .wrap { max-width: 560px; margin: 0 auto; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .title { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
+    .sub { font-size: 11px; color: var(--muted); letter-spacing: 0.12em; text-transform: uppercase; }
+    .pill { color: var(--accent); font-size: 12px; font-weight: 700; }
+    .notice {
+      background: rgba(110, 231, 183, 0.1);
+      border: 1px solid rgba(110, 231, 183, 0.45);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 13px;
+      margin-bottom: 12px;
+      display: none;
+    }
+    .notice.err {
+      background: rgba(248, 113, 113, 0.12);
+      border-color: rgba(248, 113, 113, 0.5);
+      color: #fecaca;
+    }
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+    .tab {
+      background: var(--surface);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab.active { color: #07080b; background: var(--accent); border-color: var(--accent); }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 10px;
+    }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+    .cat-btn {
+      text-align: left;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .cat-btn.active { border-color: var(--accent); }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .price { color: var(--accent); font-weight: 800; }
+    input, select, textarea {
+      width: 100%;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
+    button { cursor: pointer; font-family: inherit; }
+    .btn {
+      background: var(--accent);
+      color: #07080b;
+      border: 0;
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-weight: 700;
+      font-size: 13px;
+    }
+    .btn-ghost {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 13px;
+    }
+    .btn-danger {
+      background: rgba(248, 113, 113, 0.16);
+      color: var(--danger);
+      border: 1px solid rgba(248, 113, 113, 0.4);
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 12px;
+    }
+    .admin-edit-grid { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 6px; margin-top: 8px; }
+    pre { white-space: pre-wrap; word-break: break-word; font-size: 12px; color: var(--muted); margin: 6px 0 0; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div>
+        <div class="title">G · GuMarket</div>
+        <div class="sub">Цифровые товары · Оплата в USDT · 24/7</div>
+      </div>
+      <div class="pill" id="statusPill">● USDT ONLY</div>
+    </div>
+
+    <div id="notice" class="notice"></div>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="catalog">Каталог</button>
+      <button class="tab" data-tab="cart">Корзина (<span id="cartCount">0</span>)</button>
+      <button class="tab" data-tab="purchases">Мои покупки</button>
+      <button class="tab" data-tab="support">Поддержка</button>
+      <button class="tab" data-tab="admin" id="adminTabBtn" style="display:none;">Админ</button>
+    </div>
+
+    <!-- КАТАЛОГ -->
+    <section id="tab-catalog">
+      <input id="searchInput" placeholder="Поиск по товарам..." />
+      <div id="categoriesGrid" class="grid-2"></div>
+      <div class="row" style="margin-bottom:8px;">
+        <span class="muted">Все товары (остаток: <strong id="totalStock">0</strong> шт.)</span>
+        <button class="btn-ghost" id="resetCatBtn" style="padding:5px 9px;font-size:12px;">Сброс фильтра</button>
+      </div>
+      <div id="productsList"></div>
+    </section>
+
+    <!-- КОРЗИНА -->
+    <section id="tab-cart" style="display:none;">
+      <div id="cartItems"></div>
+      <div class="card" id="checkoutBox" style="display:none;">
+        <div class="row" style="margin-bottom:8px;">
+          <span>Способ оплаты (USDT)</span>
+          <select id="providerSelect" style="width:auto;margin:0;">
+            <option value="cryptobot">CryptoBot (USDT)</option>
+            <option value="xrocket">xRocket (USDT)</option>
+          </select>
+        </div>
+        <div class="row" style="margin-bottom:10px;">
+          <strong>Итого к оплате</strong>
+          <strong class="price" id="cartTotal">0.00 USDT</strong>
+        </div>
+        <button class="btn" id="createOrderBtn" style="width:100%;padding:11px;">Создать счёт в USDT</button>
+      </div>
+      <div class="card" id="invoiceBox" style="display:none;"></div>
+    </section>
+
+    <!-- МОИ ПОКУПКИ -->
+    <section id="tab-purchases" style="display:none;">
+      <div id="purchasesList"></div>
+    </section>
+
+    <!-- ПОДДЕРЖКА -->
+    <section id="tab-support" style="display:none;">
+      <div class="card">
+        <div style="font-weight:700;margin-bottom:8px;">Написать в поддержку GuMarket</div>
+        <textarea id="ticketInput" rows="4" placeholder="Опишите проблему одним сообщением..."></textarea>
+        <button class="btn" id="sendTicketBtn">Отправить тикет</button>
+      </div>
+    </section>
+
+    <!-- АДМИН-ПАНЕЛЬ -->
+    <section id="tab-admin" style="display:none;">
+      <div class="card">
+        <div style="font-weight:700;margin-bottom:8px;">Добавить новый товар</div>
+        <select id="newProdCategory"></select>
+        <input id="newProdName" placeholder="Название (например, Гос пак #2)" />
+        <input id="newProdDesc" placeholder="Краткое описание" />
+        <div class="grid-2" style="margin-bottom:0;">
+          <input id="newProdPrice" type="number" min="0" step="0.01" placeholder="Цена, USDT" />
+          <input id="newProdStock" type="number" min="0" placeholder="Начальный остаток (шт.)" />
+        </div>
+        <textarea id="newProdPayloadLines" rows="3" placeholder="Выдача / аккаунты (по одному на строку, опционально)"></textarea>
+        <button class="btn" id="createProdBtn">Создать товар</button>
+      </div>
+
+      <div class="card">
+        <div style="font-weight:700;margin-bottom:8px;">Пополнить остатки пачкой</div>
+        <select id="stockProdSelect"></select>
+        <textarea id="stockLinesInput" rows="4" placeholder="login:pass или ключ — по одной строке на единицу товара"></textarea>
+        <button class="btn" id="addStockBtn">Добавить в остатки</button>
+      </div>
+
+      <div class="card">
+        <div style="font-weight:700;margin-bottom:8px;">Редактирование товаров (название, цена USDT, остаток)</div>
+        <div id="adminProductsList"></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const API_BASE = window.GUMARKET_API_BASE || 'https://gumarket-api.example.workers.dev';
+    const UI_ADMIN_ID = 9204843306 (window.GUMARKET_ADMIN_ID || 0);
+
+    const tg = window.Telegram?.WebApp;
+    tg?.expand?.();
+
+    const initData = tg?.initData || '';
+    const tgUserId = Number(tg?.initDataUnsafe?.user?.id || 0);
+
+    const state = {
+      categories: [],
+      products: [],
+      selectedCategory: null,
+      search: '',
+      cart: [],
+      invoice: null,
+      isAdmin: false,
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    const formatUsdt = (val) => `${Number(val || 0).toFixed(2)} USDT`;
+
+    function showNotice(text, isError = false) {
+      const el = $('notice');
+      el.textContent = text;
+      el.className = isError ? 'notice err' : 'notice';
+      el.style.display = 'block';
+    }
+
+    async function api(path, method = 'GET', body = null) {
+      const res = await fetch(`${API_BASE}${path}`, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Telegram-Init-Data': initData,
+        },
+        body: body ? JSON.stringify(body) : null,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      return data;
+    }
+
+    function setTab(tabName) {
+      document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tabName));
+      ['catalog', 'cart', 'purchases', 'support', 'admin'].forEach((t) => {
+        $(`tab-${t}`).style.display = t === tabName ? 'block' : 'none';
+      });
+      if (tabName === 'purchases') loadPurchases();
+      if (tabName === 'admin') renderAdmin();
+    }
+
+    document.querySelectorAll('.tab').forEach((btn) => {
+      btn.addEventListener('click', () => setTab(btn.dataset.tab));
+    });
+
+    async function loadCatalog() {
+      const data = await api('/api/catalog');
+      state.categories = data.categories || [];
+      state.products = (data.products || []).map((p) => ({
+        ...p,
+        price_usdt: Number(p.price_usdt ?? p.price_rub ?? 0),
+      }));
+      state.isAdmin = Boolean(data.isAdmin) || (UI_ADMIN_ID > 0 && tgUserId === UI_ADMIN_ID);
+      $('adminTabBtn').style.display = state.isAdmin ? 'inline-block' : 'none';
+      renderCatalog();
+      if ($('tab-admin').style.display === 'block') renderAdmin();
+    }
+
+    function renderCatalog() {
+      const totalStock = state.products.reduce((s, p) => s + Number(p.stock_count || 0), 0);
+      $('totalStock').textContent = totalStock;
+
+      $('categoriesGrid').innerHTML = state.categories.map((c) => {
+        const count = state.products
+          .filter((p) => p.category_id === c.id)
+          .reduce((s, p) => s + Number(p.stock_count || 0), 0);
+        const active = state.selectedCategory === c.id ? 'active' : '';
+        return `
+          <button class="cat-btn ${active}" data-cat="${c.id}">
+            <div class="muted">${c.icon || '◈'} · ${count} шт.</div>
+            <div style="font-weight:700;margin-top:4px;">${escapeHtml(c.title)}</div>
+            <div class="muted" style="margin-top:2px;">Посмотреть товары →</div>
+          </button>
+        `;
+      }).join('');
+
+      document.querySelectorAll('.cat-btn').forEach((btn) => {
+        btn.onclick = () => {
+          const id = Number(btn.dataset.cat);
+          state.selectedCategory = state.selectedCategory === id ? null : id;
+          renderCatalog();
+        };
+      });
+
+      const q = state.search.trim().toLowerCase();
+      const filtered = state.products.filter((p) => {
+        const okCat = state.selectedCategory === null || p.category_id === state.selectedCategory;
+        const okQ = !q || String(p.name).toLowerCase().includes(q) || String(p.description || '').toLowerCase().includes(q);
+        return okCat && okQ;
+      });
+
+      $('productsList').innerHTML = filtered.length ? filtered.map((p) => `
+        <div class="card row">
+          <div>
+            <div style="font-weight:700;">${escapeHtml(p.name)}</div>
+            <div class="muted">${escapeHtml(p.description || '')} · Остаток: ${p.stock_count} шт.</div>
+          </div>
+          <div style="text-align:right;min-width:108px;">
+            <div class="price" style="margin-bottom:6px;">${formatUsdt(p.price_usdt)}</div>
+            <button class="btn" ${p.stock_count <= 0 ? 'disabled' : ''} onclick="addToCart(${p.id})">
+              ${p.stock_count > 0 ? 'В корзину' : 'Нет'}
+            </button>
+          </div>
+        </div>
+      `).join('') : '<div class="card muted">Товаров по фильтру нет.</div>';
+    }
+
+    window.addToCart = (productId) => {
+      const p = state.products.find((x) => x.id === productId);
+      if (!p || p.stock_count <= 0) return;
+      const item = state.cart.find((x) => x.product.id === productId);
+      if (item) {
+        if (item.qty >= p.stock_count) return showNotice('Достигнут лимит остатка.', true);
+        item.qty += 1;
+      } else {
+        state.cart.push({ product: p, qty: 1 });
+      }
+      renderCart();
+      showNotice(`Добавлено в корзину: ${p.name}`);
+    };
+
+    window.removeFromCart = (productId) => {
+      state.cart = state.cart.filter((x) => x.product.id !== productId);
+      renderCart();
+    };
+
+    function renderCart() {
+      const count = state.cart.reduce((s, x) => s + x.qty, 0);
+      $('cartCount').textContent = count;
+      if (!state.cart.length) {
+        $('cartItems').innerHTML = '<div class="card"><div class="muted" style="margin-bottom:10px;">Корзина пуста.</div><button class="btn" onclick="setTab(\'catalog\')">В каталог</button></div>';
+        $('checkoutBox').style.display = 'none';
+        return;
+      }
+      $('cartItems').innerHTML = state.cart.map(({ product, qty }) => `
+        <div class="card row">
+          <div>
+            <div style="font-weight:700;">${escapeHtml(product.name)}</div>
+            <div class="muted">${qty} шт. × ${formatUsdt(product.price_usdt)}</div>
+          </div>
+          <button class="btn-danger" onclick="removeFromCart(${product.id})">Удалить</button>
+        </div>
+      `).join('');
+      const total = state.cart.reduce((s, x) => s + x.qty * Number(x.product.price_usdt || 0), 0);
+      $('cartTotal').textContent = formatUsdt(total);
+      $('checkoutBox').style.display = 'block';
+    }
+
+    $('createOrderBtn').onclick = async () => {
+      try {
+        for (const x of state.cart) {
+          await api('/api/cart', 'POST', { productId: x.product.id, qty: x.qty });
+        }
+        const provider = $('providerSelect').value;
+        const inv = await api('/api/orders/create', 'POST', { provider, currency: 'USDT' });
+        state.invoice = inv;
+        state.cart = [];
+        renderCart();
+        const amountLabel = inv.amountUsdt != null ? formatUsdt(inv.amountUsdt) : `${inv.amount} USDT`;
+        $('invoiceBox').style.display = 'block';
+        $('invoiceBox').innerHTML = `
+          <div style="font-weight:700;margin-bottom:6px;">Счёт #${escapeHtml(inv.invoiceId)} (${amountLabel})</div>
+          <a href="${escapeHtml(inv.payUrl)}" target="_blank" rel="noreferrer" class="price" style="display:inline-block;margin-bottom:10px;">Перейти к оплате →</a>
+          <div><button class="btn" id="checkPayBtn" style="width:100%;">Проверить оплату</button></div>
+        `;
+        $('checkPayBtn').onclick = checkPayment;
+        showNotice('Счёт в USDT создан. После оплаты нажмите «Проверить оплату».');
+      } catch (e) {
+        showNotice(e.message, true);
+      }
+    };
+
+    async function checkPayment() {
+      if (!state.invoice) return;
+      try {
+        const res = await api('/api/orders/check', 'POST', {
+          provider: state.invoice.provider,
+          invoiceId: state.invoice.invoiceId,
+        });
+        if (res.status === 'paid' || res.status === 'already_delivered') {
+          showNotice('Оплата подтверждена! Товар выдан в чат и сохранён в «Мои покупки».');
+          state.invoice = null;
+          $('invoiceBox').style.display = 'none';
+          await loadCatalog();
+        } else {
+          showNotice(`Статус оплаты: ${res.status}`);
+        }
+      } catch (e) {
+        showNotice(e.message, true);
+      }
+    }
+
+    async function loadPurchases() {
+      try {
+        const data = await api('/api/purchases');
+        const list = data.purchases || [];
+        $('purchasesList').innerHTML = list.length ? list.map((s) => `
+          <div class="card">
+            <div class="row"><strong>Заказ #${s.id}</strong><span class="price">${formatUsdt(s.amount_usdt ?? s.amount_rub)}</span></div>
+            <div class="muted">Статус: ${escapeHtml(s.status)}</div>
+            <pre>${escapeHtml(s.delivered_json || '')}</pre>
+          </div>
+        `).join('') : '<div class="card muted">Покупок пока нет.</div>';
+      } catch (e) {
+        showNotice(e.message, true);
+      }
+    }
+
+    $('sendTicketBtn').onclick = async () => {
+      const message = $('ticketInput').value.trim();
+      if (!message) return showNotice('Введите текст обращения.', true);
+      try {
+        const res = await api('/api/tickets', 'POST', { message });
+        $('ticketInput').value = '';
+        showNotice(`Тикет #${res.id} отправлен.`);
+      } catch (e) {
+        showNotice(e.message, true);
+      }
+    };
+
+    function renderAdmin() {
+      const catOpts = state.categories.map((c) => `<option value="${c.id}">${escapeHtml(c.title)}</option>`).join('');
+      $('newProdCategory').innerHTML = catOpts;
+
+      const prodOpts = state.products.map((p) => `<option value="${p.id}">${escapeHtml(p.name)} (остаток: ${p.stock_count})</option>`).join('');
+      $('stockProdSelect').innerHTML = prodOpts;
+
+      $('adminProductsList').innerHTML = state.products.map((p) => `
+        <div class="card" style="background:var(--surface-2);margin-bottom:8px;">
+          <div class="admin-edit-grid">
+            <input id="edit-name-${p.id}" value="${escapeAttr(p.name)}" placeholder="Название" style="margin:0;" />
+            <input id="edit-price-${p.id}" type="number" step="0.01" value="${p.price_usdt}" placeholder="USDT" style="margin:0;" />
+            <input id="edit-stock-${p.id}" type="number" value="${p.stock_count}" placeholder="Остаток" style="margin:0;" />
+          </div>
+          <div class="row" style="margin-top:8px;">
+            <button class="btn" onclick="saveProduct(${p.id})">Сохранить</button>
+            <button class="btn-danger" onclick="deleteProduct(${p.id})">Удалить</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    $('createProdBtn').onclick = async () => {
+      try {
+        const payload = {
+          categoryId: Number($('newProdCategory').value),
+          name: $('newProdName').value.trim(),
+          description: $('newProdDesc').value.trim(),
+          priceUsdt: Number($('newProdPrice').value || 0),
+          initialStock: Number($('newProdStock').value || 0),
+          stockLines: $('newProdPayloadLines').value.split('\n').map((s) => s.trim()).filter(Boolean),
+        };
+        if (!payload.name) return showNotice('Укажите название товара.', true);
+        await api('/api/admin/products', 'POST', payload);
+        $('newProdName').value = '';
+        $('newProdDesc').value = '';
+        $('newProdPrice').value = '';
+        $('newProdStock').value = '';
+        $('newProdPayloadLines').value = '';
+        showNotice('Товар создан.');
+        await loadCatalog();
+      } catch (e) {
+        showNotice(e.message, true);
+      }
+    };
+
+    $('addStockBtn').onclick = async () => {
+      try {
+        const productId = Number($('stockProdSelect').value);
+        const lines = $('stockLinesInput').value.split('\n').map((s) => s.trim()).filter(Boolean);
+        if (!lines.length) return showNotice('Добавьте хотя бы одну строку выдачи.', true);
+        const res = await api('/api/admin/stock', 'POST', { productId, lines });
+        $('stockLinesInput').value = '';
+        showNotice(`Добавлено остатков: ${res.added ?? lines.length}`);
+        await loadCatalog();
+      } catch (e) {
+        showNotice(e.message, true);
+      }
+    };
+
+    window.saveProduct = async (id) => {
+      try {
+        const name = $(`edit-name-${id}`).value.trim();
+        const priceUsdt = Number($(`edit-price-${id}`).value);
+        const targetStock = Number($(`edit-stock-${id}`).value);
+        await api(`/api/admin/products/${id}`, 'PATCH', { name, priceUsdt, targetStock });
+        showNotice('Товар обновлён.');
+        await loadCatalog();
+      } catch (e) {
+        showNotice(e.message, true);
+      }
+    };
+
+    window.deleteProduct = async (id) => {
+      try {
+        await api(`/api/admin/products/${id}`, 'DELETE');
+        showNotice('Товар удалён.');
+        await loadCatalog();
+      } catch (e) {
+        showNotice(e.message, true);
+      }
+    };
+
+    $('searchInput').oninput = (e) => { state.search = e.target.value; renderCatalog(); };
+    $('resetCatBtn').onclick = () => { state.selectedCategory = null; renderCatalog(); };
+
+    function escapeHtml(s) {
+      return String(s ?? '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+    function escapeAttr(s) { return escapeHtml(s).replace(/`/g, '&#96;'); }
+
+    renderCart();
+    loadCatalog().catch((e) => showNotice(`API не подключено: ${e.message}`, true));
+  </script>
+</body>
+</html>
